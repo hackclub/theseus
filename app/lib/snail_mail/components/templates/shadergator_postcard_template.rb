@@ -39,6 +39,9 @@ module SnailMail
         TILE_TEXT_WIDTH = 143
         TILE_NAME_LENGTH = 26
         DIVIDER_X = 285
+        # Points. 14 is about 5 mm. PostageComponent already leaves 5 points, so these add to about 5 mm in total.
+        POSTAGE_SAFE_RIGHT = 9
+        POSTAGE_SAFE_TOP = 9
 
         class FrontTooLarge < StandardError; end
 
@@ -67,7 +70,7 @@ module SnailMail
         end
 
         def render_back
-          render_postage
+          render_postage_inside_safe_area
           render_return_address(18, bounds.top - 15, 210, 48, size: 8, font: "arial")
           render_destination_address(310, 270, 260, 130, size: 14, font: "arial")
           render_imb(bounds.right - 217, 25, 207)
@@ -79,6 +82,19 @@ module SnailMail
         end
 
         private
+
+        # The printer trims about 2 mm and scales the card up by 1 to 2 percent, so the stamp text must sit well
+        # inside the edge. PostageComponent puts it 5 points from the right and top edges. For stamps and the generic
+        # note, draw it inside a box moved in by the safe margin. An indicium keeps its USPS position.
+        def render_postage_inside_safe_area
+          if letter.postage_type == "indicia"
+            render_postage
+          else
+            bounding_box([ 0, bounds.top - POSTAGE_SAFE_TOP ], width: bounds.width - POSTAGE_SAFE_RIGHT, height: bounds.height - POSTAGE_SAFE_TOP) do
+              render_postage
+            end
+          end
+        end
 
         def meta
           letter.metadata.is_a?(Hash) ? letter.metadata : {}
