@@ -10,10 +10,10 @@ module SnailMail
       # from a shader and serves over https. The letter's metadata carries:
       #
       #   front_url    https URL of the front image (host must be in ALLOWED_FRONT_HOSTS)
-      #   shader_name  name of the shader, drawn on the fallback front and on the back
-      #   maker_name   optional, printed on the back as "by <name>"
-      #   gallery_url  optional, printed on the back as text
-      #   back_shaders optional, up to four other people's shaders drawn as tiles along the bottom of the
+      #   shader_name  name of the shader, drawn on the fallback front
+      #   maker_name   optional, unused on the card (the front already shows the shader)
+      #   gallery_url  optional, unused on the card
+      #   back_shaders optional, up to four other people's shaders, stacked in a column at the left of the
       #                back: an array of { image_url, name, maker_name }. image_url follows the rules of
       #                front_url. A tile whose image cannot be fetched is skipped.
       class ShadergatorPostcardTemplate < HalfLetterComponent
@@ -28,14 +28,17 @@ module SnailMail
         # The tiles stop fetching once this much time has passed, so a slow host cannot hold up the print.
         BACK_FETCH_BUDGET_SECONDS = 25
 
-        # The strip for the back tiles, in points from the bottom left of the page. It lies below the destination
-        # address (which ends at y 153) and the QR code (y 135 to 200), and above the barcode (y 25 to about 45).
-        TILE_LEFT = 15
-        TILE_TOP = 130
-        TILE_IMAGE_HEIGHT = 56
-        TILE_PITCH = 141
-        TILE_WIDTH = 133
-        TILE_NAME_LENGTH = 24
+        # The back follows ShaderGator's approved October layout (points from the bottom left of the page):
+        # a column of four tiles at the left, a thin divider, the address on the right half, the letter id
+        # under the address, the postage at the top right and the barcode at the bottom right.
+        TILE_LEFT = 18
+        TILE_FIRST_TOP = 345
+        TILE_PITCH = 76
+        TILE_IMAGE_WIDTH = 100.0
+        TILE_TEXT_LEFT = 130
+        TILE_TEXT_WIDTH = 143
+        TILE_NAME_LENGTH = 26
+        DIVIDER_X = 285
 
         class FrontTooLarge < StandardError; end
 
@@ -53,7 +56,7 @@ module SnailMail
           io = fetch_front_image
           if io
             begin
-              image(io, at: [ 0, bounds.top ], fit: [ bounds.width, bounds.height ], position: :center, vposition: :center)
+              draw_cover(io, 0, bounds.top, bounds.width, bounds.height)
               return
             rescue StandardError => e
               Rails.logger.warn("shadergator_postcard: could not draw front image: #{e.class}")
@@ -64,9 +67,15 @@ module SnailMail
         end
 
         def render_back
-          super
-          render_shader_credit
+          render_postage
+          render_return_address(18, bounds.top - 15, 210, 48, size: 8, font: "arial")
+          render_destination_address(310, 270, 260, 130, size: 14, font: "arial")
+          render_imb(bounds.right - 217, 25, 207)
+          render_divider
           render_back_shaders
+          render_letter_id_text
+          # Theseus's QR code (a queue option) sits at the right, under the address and clear of the barcode.
+          render_qr_code(522, 130, 55)
         end
 
         private
@@ -140,47 +149,34 @@ module SnailMail
           fill_color "000000"
         end
 
-        # Sits in the free column at the left of the back, between the letter id (y 302 to 310)
-        # and the QR code (y 135 to 200), and left of the destination address (x 169 and up).
-        def render_shader_credit
-          name = clean_text(meta["shader_name"])
-          maker = clean_text(meta["maker_name"])
-          gallery = gallery_text(meta["gallery_url"])
-          return if name.blank? && maker.blank? && gallery.blank?
+        def render_divider
+          stroke_color "DDDDDD"
+          stroke_line [ DIVIDER_X, 340 ], [ DIVIDER_X, 55 ]
+          stroke_color "000000"
+        end
 
-          font(address_font) do
+        def render_letter_id_text
+          font("arial", size: 7) do
+            fill_color "777777"
+            text_box(letter.public_id.to_s, at: [ 310, 53 ], width: 260)
             fill_color "000000"
-            lines = []
-            lines << [ name, 11 ] if name.present?
-            lines << [ "by #{maker}", 9 ] if maker.present?
-            lines << [ gallery, 8 ] if gallery.present?
-
-            y = 290
-            lines.each do |line, size|
-              text_box(line, at: [ 15, y ], width: 145, height: size + 4, size: size, overflow: :shrink_to_fit)
-              y -= size + 6
-            end
           end
         end
 
-        # Up to four small tiles in a row along the bottom of the back: the picture, the shader's name and
-        # "by <name>". This runs after the postage is bought, so it never raises: a bad entry or a failed
-        # fetch drops that tile.
+        # Up to four tiles stacked at the left: the picture, the shader's name and "by <name>". This runs
+        # after the postage is bought, so it never raises: a bad entry or a failed fetch drops that tile
+        # and the next one moves up.
         def render_back_shaders
-          entries = back_shader_entries
-          return if entries.empty?
-
           deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + BACK_FETCH_BUDGET_SECONDS
           slot = 0
-          entries.each do |entry|
+          back_shader_entries.each do |entry|
             break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
 
             io = fetch_image(entry["image_url"], "tile")
             next unless io
 
-            x = TILE_LEFT + (slot * TILE_PITCH)
             begin
-              draw_back_tile(io, x, clean_text(entry["name"]), clean_text(entry["maker_name"]))
+              draw_back_tile(io, TILE_FIRST_TOP - (slot * TILE_PITCH), clean_text(entry["name"]), clean_text(entry["maker_name"]))
               slot += 1
             rescue StandardError => e
               Rails.logger.warn("shadergator_postcard: could not draw tile: #{e.class}")
@@ -197,24 +193,37 @@ module SnailMail
           list.select { |entry| entry.is_a?(Hash) }.first(MAX_BACK_SHADERS)
         end
 
-        def draw_back_tile(io, x, name, maker)
-          image(io, at: [ x, TILE_TOP ], fit: [ TILE_WIDTH, TILE_IMAGE_HEIGHT ], position: :left, vposition: :top)
-          font(address_font) do
-            fill_color "000000"
-            text_box(name.truncate(TILE_NAME_LENGTH), at: [ x, TILE_TOP - TILE_IMAGE_HEIGHT - 3 ], width: TILE_WIDTH, height: 10, size: 8, single_line: true) if name.present?
-            text_box("by #{maker}".truncate(TILE_NAME_LENGTH), at: [ x, TILE_TOP - TILE_IMAGE_HEIGHT - 14 ], width: TILE_WIDTH, height: 9, size: 7, single_line: true) if maker.present?
+        def draw_back_tile(io, top, name, maker)
+          height = TILE_IMAGE_WIDTH * bounds.height / bounds.width
+          draw_cover(io, TILE_LEFT, top, TILE_IMAGE_WIDTH, height)
+          font("arial") do
+            if name.present?
+              fill_color "000000"
+              text_rendering_mode(:fill_stroke) do
+                self.line_width = 0.3
+                stroke_color "000000"
+                text_box(name.truncate(TILE_NAME_LENGTH), at: [ TILE_TEXT_LEFT, top - 17 ], width: TILE_TEXT_WIDTH, height: 14, size: 11, single_line: true)
+              end
+            end
+            if maker.present?
+              fill_color "555555"
+              text_box("by #{maker}".truncate(TILE_NAME_LENGTH + 3), at: [ TILE_TEXT_LEFT, top - 34 ], width: TILE_TEXT_WIDTH, height: 12, size: 9, single_line: true)
+              fill_color "000000"
+            end
           end
         end
 
-        def gallery_text(value)
-          return nil unless value.is_a?(String)
-
-          uri = URI.parse(value.strip)
-          return nil unless uri.is_a?(URI::HTTPS) && uri.host.present?
-
-          clean_text(value.strip.sub(%r{\Ahttps://}i, ""))
-        rescue URI::InvalidURIError
-          nil
+        # Draws the picture to fill the box, centered and cropped (CSS "cover"). The box's top left is (x, top).
+        def draw_cover(io, x, top, width, height)
+          dims = io.string.start_with?("\x89PNG".b) ? Prawn::Images::PNG.new(io.string) : Prawn::Images::JPG.new(io.string)
+          scale = [ width / dims.width.to_f, height / dims.height.to_f ].max
+          w = dims.width * scale
+          h = dims.height * scale
+          io.rewind
+          save_graphics_state do
+            document.add_content "#{x} #{top - height} #{width} #{height} re W n"
+            image(io, at: [ x + ((width - w) / 2), top + ((h - height) / 2) ], width: w, height: h)
+          end
         end
       end
     end
