@@ -264,8 +264,7 @@ class BatchProcessJob < ApplicationJob
   end
 
   def buy_indicium(letter, usps_account, hcb_account, batch, token)
-    indicium = letter.usps_indicium || USPS::Indicium.create!(
-      letter: letter,
+    indicium = letter.usps_indicium || letter.create_usps_indicium!(
       payment_account: usps_account,
       billing_profile: hcb_account,
       mailing_date: batch.letter_mailing_date,
