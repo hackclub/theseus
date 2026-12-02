@@ -77,7 +77,7 @@ module SnailMail
           render_back_shaders
           render_letter_id_text
           # Theseus's QR code (a queue option) at the right. Its own caption sits above it, so the code is low enough
-          # for that caption to clear the address box (ends at 140) and high enough to clear the barcode (starts at 49).
+          # for that caption to clear the address box (ends at 140) and high enough to clear the barcode below (its box top is at 25).
           render_qr_code(522, 100, 55)
         end
 
