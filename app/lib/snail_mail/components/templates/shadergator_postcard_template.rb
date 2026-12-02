@@ -29,16 +29,16 @@ module SnailMail
         BACK_FETCH_BUDGET_SECONDS = 25
 
         # The back follows ShaderGator's approved October layout (points from the bottom left of the page):
-        # a column of four tiles at the left, a thin divider, the address on the right half, the letter id
+        # a column of four tiles at the left, a thin divider (the page is 612 x 396 points, half of US letter), the address on the right half, the letter id
         # under the address, the postage at the top right and the barcode at the bottom right.
         TILE_LEFT = 18
-        TILE_FIRST_TOP = 345
-        TILE_PITCH = 76
+        TILE_FIRST_TOP = 328
+        TILE_PITCH = 71
         TILE_IMAGE_WIDTH = 100.0
         TILE_TEXT_LEFT = 130
-        TILE_TEXT_WIDTH = 143
+        TILE_TEXT_WIDTH = 150
         TILE_NAME_LENGTH = 26
-        DIVIDER_X = 285
+        DIVIDER_X = 293
 
         class FrontTooLarge < StandardError; end
 
@@ -46,7 +46,7 @@ module SnailMail
 
         def self.template_name = "shadergator_postcard"
 
-        def self.template_size = :half_letter
+        def self.template_size = :half_letter_us
 
         def self.show_on_single? = false
 
@@ -69,13 +69,13 @@ module SnailMail
         def render_back
           render_postage
           render_return_address(18, bounds.top - 15, 210, 48, size: 8, font: "arial")
-          render_destination_address(310, 270, 260, 130, size: 14, font: "arial")
+          render_destination_address(318, 255, 268, 130, size: 14, font: "arial")
           render_imb(bounds.right - 217, 25, 207)
           render_divider
           render_back_shaders
           render_letter_id_text
           # Theseus's QR code (a queue option) sits at the right, under the address and clear of the barcode.
-          render_qr_code(522, 130, 55)
+          render_qr_code(539, 125, 55)
         end
 
         private
@@ -151,14 +151,14 @@ module SnailMail
 
         def render_divider
           stroke_color "DDDDDD"
-          stroke_line [ DIVIDER_X, 340 ], [ DIVIDER_X, 55 ]
+          stroke_line [ DIVIDER_X, 332 ], [ DIVIDER_X, 48 ]
           stroke_color "000000"
         end
 
         def render_letter_id_text
           font("arial", size: 7) do
             fill_color "777777"
-            text_box(letter.public_id.to_s, at: [ 310, 53 ], width: 260)
+            text_box(letter.public_id.to_s, at: [ 318, 51 ], width: 268)
             fill_color "000000"
           end
         end
