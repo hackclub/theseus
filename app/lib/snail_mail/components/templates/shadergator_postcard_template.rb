@@ -13,6 +13,9 @@ module SnailMail
       #   shader_name  name of the shader, drawn on the fallback front and on the back
       #   maker_name   optional, printed on the back as "by <name>"
       #   gallery_url  optional, printed on the back as text
+      #   back_shaders optional, up to four other people's shaders drawn as tiles along the bottom of the
+      #                back: an array of { image_url, name, maker_name }. image_url follows the rules of
+      #                front_url. A tile whose image cannot be fetched is skipped.
       class ShadergatorPostcardTemplate < HalfLetterComponent
         # Hosts that may serve front images. Theseus never fetches any other host.
         # TODO: confirm with ShaderGator whether front images also come from another host.
@@ -21,6 +24,18 @@ module SnailMail
         MAX_FRONT_BYTES = 5 * 1024 * 1024
         FALLBACK_IMAGE = "shadergator/fallback-front.png"
         MAX_TEXT_LENGTH = 80
+        MAX_BACK_SHADERS = 4
+        # The tiles stop fetching once this much time has passed, so a slow host cannot hold up the print.
+        BACK_FETCH_BUDGET_SECONDS = 25
+
+        # The strip for the back tiles, in points from the bottom left of the page. It lies below the destination
+        # address (which ends at y 153) and the QR code (y 135 to 200), and above the barcode (y 25 to about 45).
+        TILE_LEFT = 15
+        TILE_TOP = 130
+        TILE_IMAGE_HEIGHT = 56
+        TILE_PITCH = 141
+        TILE_WIDTH = 133
+        TILE_NAME_LENGTH = 24
 
         class FrontTooLarge < StandardError; end
 
@@ -51,6 +66,7 @@ module SnailMail
         def render_back
           super
           render_shader_credit
+          render_back_shaders
         end
 
         private
@@ -65,7 +81,12 @@ module SnailMail
 
         # The postage is already bought when this runs, so it must never raise.
         def fetch_front_image
-          uri = allowed_front_uri(meta["front_url"])
+          fetch_image(meta["front_url"], "front")
+        end
+
+        # Fetches one image from an allowed host. Answers a StringIO, or nil for any failure.
+        def fetch_image(url, label)
+          uri = allowed_front_uri(url)
           return nil unless uri
 
           body = +"".b
@@ -84,7 +105,7 @@ module SnailMail
 
           StringIO.new(body)
         rescue StandardError => e
-          Rails.logger.warn("shadergator_postcard: front fetch failed: #{e.class}")
+          Rails.logger.warn("shadergator_postcard: #{label} fetch failed: #{e.class}")
           nil
         end
 
@@ -119,8 +140,8 @@ module SnailMail
           fill_color "000000"
         end
 
-        # Sits in the free strip at the bottom left of the back, clear of the
-        # QR code, the destination address, the postage and the barcode.
+        # Sits in the free column at the left of the back, between the letter id (y 302 to 310)
+        # and the QR code (y 135 to 200), and left of the destination address (x 169 and up).
         def render_shader_credit
           name = clean_text(meta["shader_name"])
           maker = clean_text(meta["maker_name"])
@@ -134,11 +155,54 @@ module SnailMail
             lines << [ "by #{maker}", 9 ] if maker.present?
             lines << [ gallery, 8 ] if gallery.present?
 
-            y = 112
+            y = 290
             lines.each do |line, size|
-              text_box(line, at: [ 15, y ], width: 355, height: size + 4, size: size, overflow: :shrink_to_fit)
+              text_box(line, at: [ 15, y ], width: 145, height: size + 4, size: size, overflow: :shrink_to_fit)
               y -= size + 6
             end
+          end
+        end
+
+        # Up to four small tiles in a row along the bottom of the back: the picture, the shader's name and
+        # "by <name>". This runs after the postage is bought, so it never raises: a bad entry or a failed
+        # fetch drops that tile.
+        def render_back_shaders
+          entries = back_shader_entries
+          return if entries.empty?
+
+          deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + BACK_FETCH_BUDGET_SECONDS
+          slot = 0
+          entries.each do |entry|
+            break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+
+            io = fetch_image(entry["image_url"], "tile")
+            next unless io
+
+            x = TILE_LEFT + (slot * TILE_PITCH)
+            begin
+              draw_back_tile(io, x, clean_text(entry["name"]), clean_text(entry["maker_name"]))
+              slot += 1
+            rescue StandardError => e
+              Rails.logger.warn("shadergator_postcard: could not draw tile: #{e.class}")
+            end
+          end
+        rescue StandardError => e
+          Rails.logger.warn("shadergator_postcard: back shaders failed: #{e.class}")
+        end
+
+        def back_shader_entries
+          list = meta["back_shaders"]
+          return [] unless list.is_a?(Array)
+
+          list.select { |entry| entry.is_a?(Hash) }.first(MAX_BACK_SHADERS)
+        end
+
+        def draw_back_tile(io, x, name, maker)
+          image(io, at: [ x, TILE_TOP ], fit: [ TILE_WIDTH, TILE_IMAGE_HEIGHT ], position: :left, vposition: :top)
+          font(address_font) do
+            fill_color "000000"
+            text_box(name.truncate(TILE_NAME_LENGTH), at: [ x, TILE_TOP - TILE_IMAGE_HEIGHT - 3 ], width: TILE_WIDTH, height: 10, size: 8, single_line: true) if name.present?
+            text_box("by #{maker}".truncate(TILE_NAME_LENGTH), at: [ x, TILE_TOP - TILE_IMAGE_HEIGHT - 14 ], width: TILE_WIDTH, height: 9, size: 7, single_line: true) if maker.present?
           end
         end
 
