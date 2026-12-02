@@ -37,15 +37,7 @@ module SnailMail
         TILE_IMAGE_WIDTH = 100.0
         TILE_TEXT_LEFT = 130
         TILE_TEXT_WIDTH = 143
-        TILE_NAME_LENGTH = 26
         DIVIDER_X = 285
-        # The QR code sits under the address box (which ends at 140) and above the barcode (which starts at 49).
-        # Its caption goes under it, inside the QR's own column, so it never touches the address.
-        QR_LEFT = 522
-        QR_TOP = 130
-        QR_SIZE = 55
-        QR_CAPTION_TOP = 72
-        QR_CAPTION_SIZE = 5.6
         # Points. 14 is about 5 mm. PostageComponent already leaves 5 points, so these add to about 5 mm in total.
         POSTAGE_SAFE_RIGHT = 9
         POSTAGE_SAFE_TOP = 9
@@ -84,9 +76,9 @@ module SnailMail
           render_divider
           render_back_shaders
           render_letter_id_text
-          # Theseus's QR code (a queue option) sits at the right, under the address and clear of the barcode.
-          render_qr_code(QR_LEFT, QR_TOP, QR_SIZE, caption: false)
-          render_qr_caption
+          # Theseus's QR code (a queue option) at the right. Its own caption sits above it, so the code is low enough
+          # for that caption to clear the address box (ends at 140) and high enough to clear the barcode (starts at 49).
+          render_qr_code(522, 100, 55)
         end
 
         private
@@ -179,19 +171,6 @@ module SnailMail
           stroke_color "000000"
         end
 
-        # The same words as Theseus's own QR caption, drawn here so that they fit the QR's column (the shared
-        # caption sits over the address box at the longest address and runs past the QR on the right).
-        def render_qr_caption
-          return unless options[:include_qr_code]
-
-          font("f25") do
-            text_box("scan this so we know you got it!", at: [ QR_LEFT, QR_CAPTION_TOP ], width: QR_SIZE, height: 14,
-                     size: QR_CAPTION_SIZE, align: :center, overflow: :shrink_to_fit, min_font_size: 4)
-          end
-        rescue StandardError => e
-          Rails.logger.warn("shadergator_postcard: could not draw QR caption: #{e.class}")
-        end
-
         # Prawn drops a single word that is wider than its box instead of cutting it. Shorten the text, character by
         # character, until it fits on one line. Call it inside the font block, with the size that will be drawn.
         def fit_to_width(text, width, size)
@@ -249,12 +228,12 @@ module SnailMail
               text_rendering_mode(:fill_stroke) do
                 self.line_width = 0.3
                 stroke_color "000000"
-                text_box(fit_to_width(name.truncate(TILE_NAME_LENGTH), TILE_TEXT_WIDTH, 11), at: [ TILE_TEXT_LEFT, top - 17 ], width: TILE_TEXT_WIDTH, height: 14, size: 11, single_line: true)
+                text_box(fit_to_width(name, TILE_TEXT_WIDTH, 11), at: [ TILE_TEXT_LEFT, top - 17 ], width: TILE_TEXT_WIDTH, height: 14, size: 11, single_line: true)
               end
             end
             if maker.present?
               fill_color "555555"
-              text_box(fit_to_width("by #{maker}".truncate(TILE_NAME_LENGTH + 3), TILE_TEXT_WIDTH, 9), at: [ TILE_TEXT_LEFT, top - 34 ], width: TILE_TEXT_WIDTH, height: 12, size: 9, single_line: true)
+              text_box(fit_to_width("by #{maker}", TILE_TEXT_WIDTH, 9), at: [ TILE_TEXT_LEFT, top - 34 ], width: TILE_TEXT_WIDTH, height: 12, size: 9, single_line: true)
               fill_color "000000"
             end
           end
