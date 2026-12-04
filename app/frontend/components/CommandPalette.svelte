@@ -403,9 +403,9 @@
     max-width: 40rem;
     width: 100%;
     max-height: 70vh;
-    top: 50%;
+    top: 20%;
     left: 50%;
-    transform: translate(-50%, -50%);
+    transform: translateX(-50%);
     &::backdrop {
       backdrop-filter: grayscale(100%);
       background: rgba(0, 0, 0, 0.3);
