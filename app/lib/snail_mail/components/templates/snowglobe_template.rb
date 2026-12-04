@@ -13,7 +13,7 @@ module SnailMail
         end
 
         def view_template
-          # artwork exported from the Snowglobe postcard design in Canva (snowflakes, logo, Athena logo)
+          # artwork exported from the Snowglobe postcard design in Canva (snowflakes, logo)
           image(
             image_path("snowglobe/postcard.png"),
             at: [ 0, bounds.top ],
