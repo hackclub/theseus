@@ -51,6 +51,7 @@ class Warehouse::SKUsController < ApplicationController
     authorize Warehouse::SKU, :import_from_zenventory?
     @query = params[:q].to_s.strip
     @results = []
+    @already_imported = []
     @local_skus = {}
 
     if @query.present?

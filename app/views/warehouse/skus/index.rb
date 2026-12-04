@@ -41,7 +41,9 @@ class Views::Warehouse::SKUs::Index < Views::Base
       end
 
       if policy(::Warehouse::SKU).import_from_zenventory?
-        a(href: helpers.import_warehouse_skus_path) { button(class: "btn-sm") { "↓ Import from Zenventory" } }
+        div(class: "admin-tool") do
+          a(href: helpers.import_warehouse_skus_path) { button(class: "btn-sm") { "↓ Import from Zenventory" } }
+        end
       end
     end
   end

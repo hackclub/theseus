@@ -135,7 +135,8 @@ gem "slack-notifier", "~> 2.4"
 
 gem "nokogiri", "~> 1.19"
 
-gem "vite_rails"
+gem "vite_rails", "~> 3.0"
+gem "vite_ruby", "~> 3.10.0"
 
 gem "blazer", "~> 3.3"
 
