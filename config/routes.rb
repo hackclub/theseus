@@ -584,7 +584,12 @@ Rails.application.routes.draw do
           post "/process", to: "batches#process_batch", as: :process_batch
         end
       end
-      resources :skus, except: %i[new create destroy]
+      resources :skus, except: %i[new create destroy] do
+        collection do
+          get :import
+          post :import, action: :import_create
+        end
+      end
     end
     resources :return_addresses do
       member do

@@ -56,7 +56,12 @@ class Warehouse::UpdateInventoryLevelsJob < ApplicationJob
       inv_item = inventory[sku]
       unit_cost = unit_costs[sku] || default_unit_costs[sku]
       unless inv_item
-        Rails.logger.error("no item for #{sku} in warehouse inventory!")
+        if default_unit_costs.key?(sku)
+          # noninventory item — exists in zenventory but has no stock
+          i.update(average_po_cost: unit_cost) if unit_cost
+        else
+          Rails.logger.error("no item for #{sku} in warehouse inventory!")
+        end
         next
       end
       i.update(

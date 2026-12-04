@@ -46,6 +46,55 @@ class Warehouse::SKUsController < ApplicationController
     end
   end
 
+  # GET /warehouse/skus/import
+  def import
+    authorize Warehouse::SKU, :import_from_zenventory?
+    @query = params[:q].to_s.strip
+    @results = []
+    @local_skus = {}
+
+    if @query.present?
+      items = Zenventory.get_items(searchFor: @query)
+      @local_skus = Warehouse::SKU.where(sku: items.map { |i| i[:sku] }).index_by(&:sku)
+
+      items.each do |item|
+        if @local_skus[item[:sku]]
+          @already_imported << item
+        else
+          @results << item
+        end
+      end
+    end
+  end
+
+  # POST /warehouse/skus/import
+  def import_create
+    authorize Warehouse::SKU, :import_from_zenventory?
+
+    item = Zenventory.get_item(params[:zenventory_id])
+    sku_code = item[:sku]
+
+    if Warehouse::SKU.exists?(sku: sku_code)
+      redirect_to import_warehouse_skus_path(q: sku_code), alert: "#{sku_code} already exists in Theseus."
+      return
+    end
+
+    name = item[:description].presence || sku_code
+    warehouse_sku = Warehouse::SKU.create!(
+      sku: sku_code,
+      name: name,
+      description: item[:description],
+      category: Warehouse::SKU.guess_category(name, sku_code),
+      zenventory_id: item[:id].to_s,
+      average_po_cost: item[:unitCost]&.zero? ? nil : item[:unitCost],
+      country_of_origin: item[:userField1],
+      hs_code: item[:userField2],
+      enabled: true
+    )
+
+    redirect_to warehouse_sku, notice: "Imported #{sku_code} from Zenventory."
+  end
+
 
   private
     # Use callbacks to share common setup or constraints between actions.

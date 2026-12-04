@@ -1,0 +1,105 @@
+<% content_for :title, "Import SKU from Zenventory" %>
+
+<div class="toolbar mb-0 no-border-bottom">
+  <div class="flex-row">
+    <a href="<%= warehouse_skus_path %>" class="text-muted no-underline">← SKUs</a>
+    <strong class="text-title">Import from Zenventory</strong>
+  </div>
+</div>
+
+<div class="show-layout">
+  <div class="show-main">
+    <section class="mb-1">
+      <strong>Search Zenventory Items</strong>
+      <hr>
+      <form action="<%= import_warehouse_skus_path %>" method="get" class="mt-half">
+        <div class="flex-row">
+          <input type="text" name="q" value="<%= @query %>" placeholder="Search by SKU, UPC, or description..." class="toolbar-search" style="flex: 1" autofocus>
+          <button type="submit" class="btn-sm">Search</button>
+        </div>
+      </form>
+    </section>
+
+    <% if @query.present? %>
+      <section class="mb-1">
+        <strong>Results</strong>
+        <span class="text-muted"><%= @results.size %> importable, <%= @already_imported.size %> already in Theseus</span>
+        <hr>
+
+        <% if @results.any? %>
+          <table class="w-100 mt-half">
+            <thead>
+              <tr>
+                <th class="text-left">SKU</th>
+                <th class="text-left">Description</th>
+                <th class="text-left">Category</th>
+                <th class="text-right">Unit Cost</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @results.each do |item| %>
+                <tr>
+                  <td class="cell-pad"><code><%= item[:sku] %></code></td>
+                  <td class="cell-pad"><%= item[:description] || "—" %></td>
+                  <td class="cell-pad"><%= item[:category] || "—" %></td>
+                  <td class="num-cell"><%= item[:unitCost]&.positive? ? number_to_currency(item[:unitCost]) : "—" %></td>
+                  <td class="cell-pad">
+                    <%= button_to "Import", import_warehouse_skus_path(zenventory_id: item[:id]), method: :post, class: "btn-success btn-sm" %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        <% elsif @already_imported.any? %>
+          <div class="text-muted action-state">All results already exist in Theseus.</div>
+        <% else %>
+          <div class="text-muted action-state">No items found in Zenventory for "<%= @query %>".</div>
+        <% end %>
+      </section>
+
+      <% if @already_imported.any? %>
+        <section class="mb-1">
+          <strong>Already Imported</strong>
+          <hr>
+          <table class="w-100 mt-half">
+            <thead>
+              <tr>
+                <th class="text-left">SKU</th>
+                <th class="text-left">Description</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @already_imported.each do |item| %>
+                <tr class="text-muted">
+                  <td class="cell-pad"><code><%= item[:sku] %></code></td>
+                  <td class="cell-pad"><%= item[:description] || "—" %></td>
+                  <td class="cell-pad">
+                    <% local = @local_skus[item[:sku]] %>
+                    <% if local %>
+                      <a href="<%= warehouse_sku_path(local) %>" class="text-muted">View →</a>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </section>
+      <% end %>
+    <% end %>
+  </div>
+
+  <div class="show-sidebar">
+    <section>
+      <strong>About</strong>
+      <hr>
+      <p class="text-muted mt-half">
+        Import items that exist in Zenventory but aren't tracked in Theseus yet — typically noninventory items with no stock or purchase orders.
+      </p>
+      <p class="text-muted">
+        Imported SKUs are created as enabled with their category auto-guessed. Edit them after import to fill in customs details.
+      </p>
+    </section>
+  </div>
+</div>

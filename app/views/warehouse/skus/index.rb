@@ -39,6 +39,10 @@ class Views::Warehouse::SKUs::Index < Views::Base
       if policy(::Warehouse::SKURequest).new?
         a(href: helpers.new_warehouse_sku_request_path) { button(class: "btn-success btn-sm") { "+ Request New SKU" } }
       end
+
+      if policy(::Warehouse::SKU).import_from_zenventory?
+        a(href: helpers.import_warehouse_skus_path) { button(class: "btn-sm") { "↓ Import from Zenventory" } }
+      end
     end
   end
 

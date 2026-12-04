@@ -19,6 +19,10 @@ class Warehouse::SKUPolicy < ApplicationPolicy
     user_is_admin
   end
 
+  def import_from_zenventory?
+    user_is_admin
+  end
+
   class Scope < ApplicationPolicy::Scope
     def resolve
       return scope.all if user&.can_warehouse? || user&.admin?
