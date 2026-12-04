@@ -57,6 +57,7 @@ module Shortcodes
         Shortcode.new(code: "WORD", label: "Warehouse Orders", icon: "⊡", path: warehouse_orders_path, gate: nil),
         Shortcode.new(code: "WBAT", label: "Warehouse Batches", icon: "⊞", path: warehouse_batches_path, gate: nil),
         Shortcode.new(code: "SKUS", label: "SKUs", icon: "▦", path: warehouse_skus_path, gate: nil),
+        Shortcode.new(code: "SKUI", label: "Import SKU from Zenventory", icon: "↓", path: import_warehouse_skus_path, gate: ADMIN),
         Shortcode.new(code: "PORD", label: "Purchase Orders", icon: "⊟", path: warehouse_purchase_orders_path, gate: nil),
         Shortcode.new(code: "WTPL", label: "Order Templates", icon: "⎘", path: warehouse_templates_path, gate: nil),
         Shortcode.new(code: "WNEW", label: "New Warehouse Order", icon: "⊡", path: new_warehouse_order_path, gate: nil),
