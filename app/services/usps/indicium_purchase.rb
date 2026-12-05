@@ -50,8 +50,7 @@ class USPS::IndiciumPurchase
     letter.with_lock do
       existing = letter.usps_indicium
       raise AlreadyPurchased, "Indicia already purchased for this letter." if existing&.postage.present?
-      existing || USPS::Indicium.create!(
-        letter: letter,
+      existing || letter.create_usps_indicium!(
         payment_account: usps_account,
         billing_profile: billing_profile,
         mailing_date: @mailing_date,
