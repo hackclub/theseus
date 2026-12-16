@@ -1,17 +1,6 @@
 module CustomsReceipt
   module Generate
     def run(receiptable)
-      options = {
-        process_timeout: 30,
-        browser_options: {
-          "no-sandbox" => nil
-        }
-      }
-
-      options = options.merge(browser_path: "/usr/bin/chromium") if Rails.env.production?
-
-      FerrumPdf.browser(**options)
-
       FerrumPdf.render_pdf(
         html: CustomsReceiptTemplate.new(receiptable).call,
         pdf_options: {
@@ -21,7 +10,7 @@ module CustomsReceipt
     end
 
     def write_mock_receipt
-      File.write("foo.html", CustomsReceiptTemplate.new(mock_receiptable).call)
+      File.write("foo.html", CustomsReceiptTemplate.new(CustomsReceipt.mock_receiptable).call)
     end
 
     module_function :write_mock_receipt, :run
