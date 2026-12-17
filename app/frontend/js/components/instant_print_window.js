@@ -2,6 +2,7 @@ import {QZStatusBanner} from "./qz/status_banner";
 import {QZErrorBanner} from "./qz/error_banner";
 import {PrintButton} from "./qz/print_button";
 export function InstantPrintWindow() {
+    useChange([], () => {})
     qz_state.pdf_url = this.pdf_url
     return html`<div>
         ${$if(
