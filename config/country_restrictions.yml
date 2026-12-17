@@ -5,6 +5,7 @@ shared:
   # USPS international mail service suspended.
   # Source: USPS international-prices/v3 API + OFAC sanctions list.
   usps_restricted:
+    - BT  # Bhutan
     - BY  # Belarus
     - CU  # Cuba
     - IR  # Iran
