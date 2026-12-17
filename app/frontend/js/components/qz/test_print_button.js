@@ -3,6 +3,7 @@ export function TestPrintButton() {
     this.printing = false
 
     useChange([qz_settings.printer, qz_state.status, this.printing], () => {
+        useChange([], () => {})
         this.disabled = this.printing || qz_state.status !== 'connected' || qz_settings.printer === 'pick a printer...' || !qz_settings.printer
     })
     return html`
