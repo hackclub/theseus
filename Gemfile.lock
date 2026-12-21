@@ -769,6 +769,7 @@ DEPENDENCIES
   bootsnap
   brakeman
   capybara
+  chunky_png (~> 1.4)
   cocoon (~> 1.2)
   countries (~> 8.0)
   csv (~> 3.3)
