@@ -34,6 +34,11 @@ RSpec.describe USPS::IndiciumPurchase do
     expect(hcb_disbursements.sole[:name]).to include(letter.public_id)
   end
 
+  it "leaves the bought indicium on the letter, so a label drawn next shows it" do
+    stub_buy
+    expect(purchase).to eq(letter.usps_indicium)
+  end
+
   it "refuses to buy twice" do
     stub_buy
     purchase
