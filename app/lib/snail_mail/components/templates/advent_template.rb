@@ -74,7 +74,7 @@ module SnailMail
           { x: 402, y: 474, w: 670, h: 526 },
           { x: 402, y: 410, w: 1040, h: 360 },
           { x: 402, y: 410, w: 760, h: 470 },
-          { x: 402, y: 410, w: 670, h: 590 },
+          { x: 402, y: 410, w: 670, h: 590 }
         ].freeze
         ADDRESS_SIZE = 64 # Figma px
         ADDRESS_LINE_HEIGHT = 1.088
